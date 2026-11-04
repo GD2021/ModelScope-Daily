@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ModelScope Daily · 签到控制台与状态面板</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌐</text></svg>">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card-bg: rgba(17, 24, 39, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --code-bg: #1e293b;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.12) 0px, transparent 50%);
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      flex: 1;
+      width: 100%;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .brand-icon {
+      font-size: 2.2rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.4));
+    }
+    .brand-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .header-badges {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+    }
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .dot-success { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot-accent { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .dot-purple { background: var(--purple); box-shadow: 0 0 8px var(--purple); }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2.5rem;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      backdrop-filter: blur(12px);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+    .card-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+    .card-value {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .section-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      border: none;
+    }
+    .btn-primary {
+      background: #0284c7;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #0369a1;
+      transform: scale(1.02);
+    }
+    .btn-secondary {
+      background: var(--code-bg);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      transform: scale(1.02);
+    }
+
+    .table-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 2.5rem;
+      backdrop-filter: blur(12px);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--card-border);
+    }
+    th {
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      background: var(--code-bg);
+      color: var(--accent);
+    }
+    .req-tag {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .req-req { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .req-opt { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+
+    .tool-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
+      backdrop-filter: blur(12px);
+    }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 0.4rem;
+      color: var(--text-muted);
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .result-box {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      border: 1px dashed var(--card-border);
+      display: none;
+    }
+
+    .guide-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
+      backdrop-filter: blur(12px);
+    }
+    .guide-box ol {
+      padding-left: 1.25rem;
+      margin-top: 0.75rem;
+    }
+    .guide-box li {
+      margin-bottom: 0.5rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--card-border);
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🌐</div>
+        <div>
+          <div class="brand-title">ModelScope Daily</div>
+          <div class="brand-desc">国内版 / 国际版每日签到与魔粒余额控制台</div>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge"><span class="badge-dot dot-success"></span>Cloudflare Pages Ready</span>
+        <span class="badge"><span class="badge-dot dot-accent"></span>v1.0.2 稳定版</span>
+        <span class="badge"><span class="badge-dot dot-purple"></span>自动同步 04:07</span>
+      </div>
+    </header>
+
+    <!-- 状态卡片 -->
+    <div class="grid-cards">
+      <div class="card">
+        <div class="card-label">最新稳定版本</div>
+        <div class="card-value" id="val-version">v1.0.2</div>
+        <div class="card-desc">401/403 明确分类 + 余额缺 data 失败</div>
+      </div>
+      <div class="card">
+        <div class="card-label">签到验证机制</div>
+        <div class="card-value" style="color: var(--success);">回读账单确认</div>
+        <div class="card-desc">匹配当日 EARN 记录，拒绝假成功</div>
+      </div>
+      <div class="card">
+        <div class="card-label">上游更新周期</div>
+        <div class="card-value" style="color: var(--accent);">04:07 CST</div>
+        <div class="card-desc">北京时间每日凌晨自动检查并回归测试</div>
+      </div>
+      <div class="card">
+        <div class="card-label">部署托管架构</div>
+        <div class="card-value" style="color: var(--purple);">Pages CDN</div>
+        <div class="card-desc">全静态零冷启动，全球 Anycast 分发</div>
+      </div>
+    </div>
+
+    <!-- 快速导航按钮 -->
+    <div class="actions-grid">
+      <a href="https://github.com/GD2021/ModelScope-Daily" target="_blank" class="btn btn-primary">
+        📦 GitHub 仓库
+      </a>
+      <a href="https://github.com/L0NE-6/ModelScope-Daily" target="_blank" class="btn btn-secondary">
+        🔗 上游官方仓库
+      </a>
+      <a href="https://github.com/GD2021/ModelScope-Daily/actions" target="_blank" class="btn btn-secondary">
+        ⚡ 自动化工作流
+      </a>
+      <button onclick="checkHealth()" class="btn btn-secondary">
+        🩺 部署健康检测
+      </button>
+    </div>
+
+    <!-- 环境变量配置表格 -->
+    <div class="section-title">🔧 环境变量与 Secrets 配置规范</div>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>变量名称</th>
+            <th>类型</th>
+            <th>说明与示例</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>MODELSCOPE_CN_TOKENS</code></td>
+            <td><span class="req-tag req-opt">推荐</span></td>
+            <td>国内站多账号访问令牌。每行一个 <code>ms-xxxxxxxx</code>，支持 <code>#</code> 注释备注</td>
+          </tr>
+          <tr>
+            <td><code>MODELSCOPE_INTL_TOKENS</code></td>
+            <td><span class="req-tag req-opt">推荐</span></td>
+            <td>国际站多账号访问令牌。每行一个 <code>ms-xxxxxxxx</code>，与国内站独立分开</td>
+          </tr>
+          <tr>
+            <td><code>MODELSCOPE_CN_TOKEN</code></td>
+            <td><span class="req-tag req-opt">兼容</span></td>
+            <td>国内站单账号访问令牌</td>
+          </tr>
+          <tr>
+            <td><code>MODELSCOPE_INTL_TOKEN</code></td>
+            <td><span class="req-tag req-opt">兼容</span></td>
+            <td>国际站单账号访问令牌</td>
+          </tr>
+          <tr>
+            <td><code>MODELSCOPE_PROXY</code></td>
+            <td><span class="req-tag req-opt">可选</span></td>
+            <td>HTTP/HTTPS 代理，用于特定网络环境或国际站访问 (例: <code>http://127.0.0.1:7890</code>)</td>
+          </tr>
+          <tr>
+            <td><code>BARK_URL</code> / <code>PLUSPLUS_TOKEN</code></td>
+            <td><span class="req-tag req-opt">可选</span></td>
+            <td>Bark 推送 URL 或 PushPlus 令牌，用于签到到账通知</td>
+          </tr>
+          <tr>
+            <td><code>WECOM_WEBHOOK</code> / <code>DINGTALK_WEBHOOK</code></td>
+            <td><span class="req-tag req-opt">可选</span></td>
+            <td>企业微信机器人 Webhook 或钉钉自定义机器人 Webhook</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 令牌格式校验工具 -->
+    <div class="section-title">🧪 令牌格式校验与配置生成器</div>
+    <div class="tool-box">
+      <div class="form-group">
+        <label for="token-input">输入 ModelScope 访问令牌 (以 ms- 开头，支持粘贴多行):</label>
+        <textarea id="token-input" rows="4" placeholder="ms-a1b2c3d4e5f6...&#10;ms-7g8h9i0j1k2l... # 账号二"></textarea>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" onclick="validateTokens()">立即校验格式</button>
+        <button class="btn btn-secondary" onclick="generateActionsSecret()">生成 Actions Secret 格式</button>
+      </div>
+      <div id="validation-result" class="result-box"></div>
+    </div>
+
+    <!-- 核心部署与自动化指引 -->
+    <div class="section-title">🚀 部署与运行指引</div>
+    <div class="guide-box">
+      <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent);">方案一：GitHub Actions 定时执行 (全免服务器)</h3>
+      <ol>
+        <li>访问 GitHub 仓库 <strong>Settings → Secrets and variables → Actions</strong>。</li>
+        <li>添加 <code>MODELSCOPE_CN_TOKENS</code> 或 <code>MODELSCOPE_INTL_TOKENS</code>（填入上述校验好的令牌）。</li>
+        <li>进入 <strong>Actions</strong> 标签页，启用 <code>ModelScope Daily</code> 工作流，即可每天定时自动执行签到。</li>
+      </ol>
+
+      <h3 style="font-size: 1rem; margin-top: 1.25rem; margin-bottom: 0.5rem; color: var(--accent);">方案二：青龙面板或 Linux 计划任务</h3>
+      <ol>
+        <li>安装依赖：<code>pip install -r requirements.txt</code></li>
+        <li>在面板添加环境变量 <code>MODELSCOPE_CN_TOKENS</code>，或在脚本同一目录下创建配置文件。</li>
+        <li>运行命令：<code>python modelscope_daily.py</code></li>
+      </ol>
+    </div>
+
+    <footer>
+      <p>ModelScope Daily · 官方上游: <a href="https://github.com/L0NE-6/ModelScope-Daily" target="_blank">L0NE-6/ModelScope-Daily</a> · 部署于 Cloudflare Pages</p>
+      <p style="margin-top: 0.4rem; font-size: 0.78rem;">官方版本永久免费 · 遵循 MIT 开源许可</p>
+    </footer>
+  </div>
+
+  <script>
+    async function checkHealth() {
+      try {
+        const res = await fetch('meta.json');
+        if (res.ok) {
+          const data = await res.json();
+          alert(`✅ 部署状态正常！\n构建时间: ${data.buildTime}\n项目版本: ${data.version}\n目标平台: ${data.target}`);
+        } else {
+          alert('⚠️ 获取 meta.json 失败 (HTTP ' + res.status + ')');
+        }
+      } catch (e) {
+        alert('❌ 请求失败: ' + e.message);
+      }
+    }
+
+    function validateTokens() {
+      const raw = document.getElementById('token-input').value.trim();
+      const resBox = document.getElementById('validation-result');
+      if (!raw) {
+        resBox.style.display = 'block';
+        resBox.innerHTML = '<span style="color: var(--danger)">❌ 请先输入访问令牌</span>';
+        return;
+      }
+
+      const lines = raw.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+      let validCount = 0;
+      let invalidCount = 0;
+      let details = [];
+
+      lines.forEach((line, idx) => {
+        const token = line.split('#')[0].trim();
+        if (token.startsWith('ms-') && token.length >= 10) {
+          validCount++;
+          details.push(`[第 ${idx + 1} 行] ✅ 有效 Token (长度: ${token.length}, 前缀: ${token.substring(0, 7)}...)`);
+        } else {
+          invalidCount++;
+          details.push(`[第 ${idx + 1} 行] ❌ 无效 Token (必须以 'ms-' 开头，当前值: ${token.substring(0, 10)}...)`);
+        }
+      });
+
+      resBox.style.display = 'block';
+      resBox.innerHTML = `<strong>校验结果汇总:</strong>\n检测到有效令牌: <span style="color: var(--success)">${validCount}</span> 个\n格式异常令牌: <span style="color: var(--danger)">${invalidCount}</span> 个\n\n${details.join('\n')}`;
+    }
+
+    function generateActionsSecret() {
+      const raw = document.getElementById('token-input').value.trim();
+      const resBox = document.getElementById('validation-result');
+      if (!raw) {
+        resBox.style.display = 'block';
+        resBox.innerHTML = '<span style="color: var(--danger)">❌ 请先输入访问令牌</span>';
+        return;
+      }
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const cleanTokens = lines.map(l => l.split('#')[0].trim()).filter(t => t.startsWith('ms-'));
+      
+      if (cleanTokens.length === 0) {
+        resBox.style.display = 'block';
+        resBox.innerHTML = '<span style="color: var(--danger)">❌ 未检测到以 ms- 开头的有效令牌</span>';
+        return;
+      }
+
+      resBox.style.display = 'block';
+      resBox.innerHTML = `<strong>推荐 Secret 填入值 (以 MODELSCOPE_CN_TOKENS 为例):</strong>\n\n${cleanTokens.join('\n')}\n\n<em>说明: 直接复制上述文本粘贴至 GitHub 仓库 Secret 或青龙面板环境变量中即可。</em>`;
+    }
+  </script>
+</body>
+</html>

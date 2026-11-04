@@ -1,0 +1,157 @@
+name: Upstream Sync & Verification
+
+on:
+  schedule:
+    # 每天北京时间 04:07 (UTC 20:07) 执行自动检查与同步
+    - cron: "7 20 * * *"
+  workflow_dispatch:
+    inputs:
+      force_verify:
+        description: "强制执行完整构建与测试验证流程 (即便上游无新提交)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Configure Git Identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Check Upstream Changes
+        id: check_upstream
+        run: |
+          git remote add upstream https://github.com/L0NE-6/ModelScope-Daily.git || true
+          git fetch upstream main --tags
+
+          LOCAL_SHA=$(git rev-parse HEAD)
+          UPSTREAM_SHA=$(git rev-parse upstream/main)
+          LATEST_TAG=$(git describe --tags $(git rev-list --tags --max-count=1 upstream/main) 2>/dev/null || echo "N/A")
+
+          echo "local_sha=$LOCAL_SHA" >> $GITHUB_OUTPUT
+          echo "upstream_sha=$UPSTREAM_SHA" >> $GITHUB_OUTPUT
+          echo "latest_tag=$LATEST_TAG" >> $GITHUB_OUTPUT
+
+          echo "本地当前提交: $LOCAL_SHA"
+          echo "上游最新提交: $UPSTREAM_SHA"
+          echo "上游最新标签: $LATEST_TAG"
+
+          if [ "$LOCAL_SHA" = "$UPSTREAM_SHA" ]; then
+            echo "has_updates=false" >> $GITHUB_OUTPUT
+            echo "上游无新提交。"
+          else
+            echo "has_updates=true" >> $GITHUB_OUTPUT
+            echo "检测到上游存在更新！"
+          fi
+
+      - name: Analyze Upstream Changes & Security Risk
+        if: steps.check_upstream.outputs.has_updates == 'true' || inputs.force_verify == true
+        id: risk_assessment
+        run: |
+          echo "### 🔍 上游变更分析" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.check_upstream.outputs.has_updates }}" == "true" ]; then
+            echo "#### 提交记录对比：" >> $GITHUB_STEP_SUMMARY
+            echo '```text' >> $GITHUB_STEP_SUMMARY
+            git log --oneline ${{ steps.check_upstream.outputs.local_sha }}..${{ steps.check_upstream.outputs.upstream_sha }} >> $GITHUB_STEP_SUMMARY || true
+            echo '```' >> $GITHUB_STEP_SUMMARY
+
+            echo "#### 文件变动列表：" >> $GITHUB_STEP_SUMMARY
+            echo '```text' >> $GITHUB_STEP_SUMMARY
+            git diff --stat ${{ steps.check_upstream.outputs.local_sha }}..${{ steps.check_upstream.outputs.upstream_sha }} >> $GITHUB_STEP_SUMMARY || true
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          else
+            echo "（手动触发强制验证模式，上游代码与本地一致）" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Merge Upstream & Preserve Local Customizations
+        if: steps.check_upstream.outputs.has_updates == 'true'
+        run: |
+          echo "正在合并上游代码..."
+          git merge upstream/main -m "chore(sync): merge upstream changes from L0NE-6/ModelScope-Daily" || {
+            echo "::error::合并上游时发生冲突，已自动中止合并，请手动解决冲突。"
+            git merge --abort
+            exit 1
+          }
+
+      - name: Install Python Dependencies & Run Regression Tests
+        if: steps.check_upstream.outputs.has_updates == 'true' || inputs.force_verify == true
+        run: |
+          pip install -r requirements.txt
+          echo "运行回归测试..."
+          python -m unittest discover -s tests -v
+          echo "运行脚本语法与编译检查..."
+          python -m py_compile modelscope_daily.py
+          echo "Python 核心测试全部通过！"
+
+      - name: Run Web Console Build Verification
+        if: steps.check_upstream.outputs.has_updates == 'true' || inputs.force_verify == true
+        run: |
+          echo "执行 Web 控制台构建..."
+          node build.js
+          test -f dist/index.html
+          test -f dist/meta.json
+          echo "Web 控制台构建验证成功！"
+
+      - name: Push to Main & Trigger Cloudflare Pages Deployment
+        if: steps.check_upstream.outputs.has_updates == 'true'
+        run: |
+          echo "推送更新到 origin main 分支..."
+          git push origin main
+
+      - name: Verify Cloudflare Pages Deployment Health
+        if: steps.check_upstream.outputs.has_updates == 'true' || inputs.force_verify == true
+        run: |
+          echo "验证 Cloudflare Pages 线上健康状态..."
+          PAGE_URL="https://modelscope-daily.pages.dev"
+          STATUS_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$PAGE_URL" || true)
+          echo "HTTP 状态码: $STATUS_CODE"
+          if [ "$STATUS_CODE" -eq 200 ]; then
+            echo "Cloudflare Pages 运行正常 (HTTP 200)"
+          else
+            echo "::notice::Cloudflare Pages 当前状态码为 $STATUS_CODE (首次构建或部署生效可能需要 1-2 分钟)"
+          fi
+
+      - name: Output Summary
+        if: always()
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          ### 🚀 同步与验证报告
+
+          | 指标 | 详情 |
+          |---|---|
+          | **上游仓库** | [L0NE-6/ModelScope-Daily](https://github.com/L0NE-6/ModelScope-Daily) |
+          | **上游最新标签** | `${{ steps.check_upstream.outputs.latest_tag }}` |
+          | **执行前本地 SHA** | `${{ steps.check_upstream.outputs.local_sha }}` |
+          | **上游最新 SHA** | `${{ steps.check_upstream.outputs.upstream_sha }}` |
+          | **检测到更新** | `${{ steps.check_upstream.outputs.has_updates }}` |
+          | **Pages 访问地址** | [https://modelscope-daily.pages.dev](https://modelscope-daily.pages.dev) |
+          | **执行结论** | `${{ job.status }}` |
+          EOF

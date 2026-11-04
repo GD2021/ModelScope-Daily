@@ -1,0 +1,15 @@
+{
+  "name": "modelscope-daily-web",
+  "version": "1.0.2",
+  "description": "ModelScope Daily Web Console and Status Dashboard for Cloudflare Pages",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "keywords": [
+    "modelscope",
+    "daily",
+    "cloudflare-pages"
+  ],
+  "author": "GD2021",
+  "license": "MIT"
+}
